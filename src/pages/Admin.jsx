@@ -387,14 +387,15 @@ function BankTab({ bank, importedAt, onChanged, notify, onExpired }) {
   const [uploadError, setUploadError] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const inputRef = useRef(null);
   const meta = bank.meta;
 
   function acceptFile(file) {
     setUploadError('');
     if (!file) return;
-    if (!/\.(json|docx)$/i.test(file.name)) {
-      setUploadError('仅支持 .json 或 .docx 文件');
+    if (!/\.(json|xlsx)$/i.test(file.name)) {
+      setUploadError('仅支持 .xlsx（Excel 模板）或 .json 文件；DOCX 导入已停用。旧版 .xls 请先在 Excel 中另存为 .xlsx');
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -439,6 +440,19 @@ function BankTab({ bank, importedAt, onChanged, notify, onExpired }) {
     }
   }
 
+  async function downloadTemplate() {
+    if (downloadingTemplate) return;
+    setDownloadingTemplate(true);
+    try {
+      await apiDownload('/api/admin/bank/template', '测试题库_Excel导入模板.xlsx');
+    } catch (err) {
+      if (err.code === 'ADMIN_UNAUTHORIZED') onExpired?.();
+      else notify?.(err.message || '下载导入模板失败，请重试', 'error');
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  }
+
   return (
     <div className="bank-panel">
       <div className="bank-overview">
@@ -447,9 +461,14 @@ function BankTab({ bank, importedAt, onChanged, notify, onExpired }) {
           <h2>{meta.title}</h2>
           <p className="bank-subtitle">{meta.subtitle}{meta.issuer ? ` · ${meta.issuer}` : ''}</p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={exportBank} disabled={exporting}>
-          <Download size={15} /> {exporting ? '正在导出…' : '导出 JSON'}
-        </button>
+        <div className="bank-actions">
+          <button type="button" className="btn btn-gold btn-sm" onClick={downloadTemplate} disabled={downloadingTemplate}>
+            <Download size={15} /> {downloadingTemplate ? '正在准备模板…' : '下载 Excel 导入模板'}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={exportBank} disabled={exporting}>
+            <Download size={15} /> {exporting ? '正在导出…' : '导出 JSON'}
+          </button>
+        </div>
       </div>
       <div className="meta-chip-row">
         <span className="meta-chip">题目 <strong>{meta.questionCount}</strong></span>
@@ -475,14 +494,14 @@ function BankTab({ bank, importedAt, onChanged, notify, onExpired }) {
           <span className="dropzone-icon"><Upload size={22} /></span>
           <div className="dropzone-text">
             <strong>拖入题库文件，或点击选择</strong>
-            <span>支持本平台 DOCX 题库模板与标准 JSON，最大 2 MB</span>
+            <span>支持 Excel 导入模板（.xlsx，模板内含示例）与标准 JSON，最大 2 MB</span>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => inputRef.current?.click()} disabled={uploading}>选择文件</button>
           <input
             ref={inputRef}
             type="file"
             className="visually-hidden"
-            accept=".docx,.json,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(event) => acceptFile(event.target.files?.[0])}
             tabIndex={-1}
           />
@@ -502,7 +521,7 @@ function BankTab({ bank, importedAt, onChanged, notify, onExpired }) {
             </div>
           </div>
         )}
-        <p className="bank-import-hint"><Info size={14} /> DOCX 导入支持本文库的「题干—选项—答案—解析—参考答案」标准模板；其他题库可参照导出的 JSON 结构调整后导入。</p>
+        <p className="bank-import-hint"><Info size={14} /> Excel 导入请先点上方「下载 Excel 导入模板」；模板内含「使用说明」与示例，按表头填写后上传。旧版 DOCX 导入已停用；也可导出/导入标准 JSON。</p>
       </div>
 
       <details className="bank-preview">

@@ -205,7 +205,8 @@ Cookie 名：`aurum_admin`（`HttpOnly; SameSite=Strict; Path=/api/admin`；HTTP
 | GET | `/api/admin/overview` | `{bank:{questionCount,totalScore,singleCount,shortCount,meta:{…}}, stats:{banks,shares,activeShares,attempts,submitted,averagePercent}}`；`averagePercent` 为已提交答卷平均得分率（无提交为 null） |
 | GET | `/api/admin/bank` | `{id, importedAt, bank:{schemaVersion,meta,questions:[…全部含答案/解析/评分要点]}}` |
 | GET | `/api/admin/bank/export` | 附件 `test-bank.json`，UTF-8 JSON 当前题库 |
-| POST | `/api/admin/bank/import` | `{filename:"xxx.json"|"xxx.docx", contentBase64:"…"}`；成功 200 `{bank:{id?,meta,questions?}, …}`（返回导入结果/当前题库摘要，以实际响应为准）；错误 400 `BANK_INVALID` / 401 / 429 |
+| GET | `/api/admin/bank/template` | 下载 Excel 导入模板（`test-bank-import-template.xlsx`，带使用说明与示例；浏览器文件名 `测试题库_Excel导入模板.xlsx`）；需要管理员会话；不存在 404 `TEMPLATE_NOT_FOUND` |
+| POST | `/api/admin/bank/import` | `{filename:"xxx.xlsx"|"xxx.json", contentBase64:"…"}`；`.docx`/`.xls` 已停用并返回 400；成功 200 `{id, bank:{…摘要}, message}`；错误 400 `BANK_INVALID` / 401 / 429 |
 | GET | `/api/admin/shares` | `{shares:[ShareView…]}`；`ShareView` 含 `id,token,label,description,preset,questionCount,totalScore,durationMinutes,allowRetake,active,expired,status,createdAt,expiresAt,attemptsCount,submittedCount,url` |
 | POST | `/api/admin/shares` | `{preset:"full"|"mcq"|"quick", title, description?, durationMinutes?, allowRetake?, expiresInDays?}`；成功 201 `{share}`；`title` 1–80；`description` ≤500；`durationMinutes` 0–480 整数（缺省取预设默认）；`expiresInDays` 0–365 整数（0=长期，缺省 7）；无活动题库 409 `NO_BANK` |
 | PATCH | `/api/admin/shares/:id` | `{active:boolean}`；启用/停用；返回 `{share}` |
@@ -218,6 +219,7 @@ Cookie 名：`aurum_admin`（`HttpOnly; SameSite=Strict; Path=/api/admin`；HTTP
 
 ## 5. 导出文件
 
+- **Excel 导入模板**：`GET /api/admin/bank/template` → `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`；`Content-Disposition` 同时给出 `filename*=UTF-8''…`（`测试题库_Excel导入模板.xlsx`）与 ASCII 回退 `test-bank-import-template.xlsx`。模板文件固定在 `templates/test-bank-import-template.xlsx`。
 - **题库 JSON**：`Content-Disposition: attachment; filename="test-bank.json"`，可直接作为导入模板修改。
 - **成绩 CSV**：`Content-Disposition: attachment; filename="test-bank-attempts.csv"`，列：
   1. 答卷编号

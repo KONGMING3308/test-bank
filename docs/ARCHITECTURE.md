@@ -15,7 +15,7 @@
 │  ├─ 安全响应头 / Origin 校验 / 内存限流                         │
 │  ├─ 管理员认证（scrypt + 会话 Cookie + 管理员接口）             │
 │  ├─ 公开分享与答题（发布快照、答题凭证、判分、解析）            │
-│  ├─ 题库导入/导出（JSON / DOCX via mammoth）                    │
+│  ├─ 题库导入/导出（JSON / Excel .xlsx via read-excel-file）    │
 │  └─ 静态 dist 与 SPA 回退（/api 除外）                          │
 └───────────────┬─────────────────────────────────────────────────┘
                 │ 同步 SQLite（WAL + 外键）
@@ -114,10 +114,11 @@
 
 `POST /api/admin/bank/import {filename, contentBase64}`：
 
-- 仅管理员；校验 `.json`/`.docx` 扩展名、大小 ≤2MB、base64 格式；DOCX 校验 ZIP 魔数。
+- 仅管理员；校验 `.json`/`.xlsx` 扩展名、大小 ≤2MB、base64 格式；`.xlsx` 校验 ZIP 魔数；`.docx`/`.xls` 明确拒绝并提示改用 Excel 模板/JSON。
+- Excel：`read-excel-file` 读取全部工作表（`题库信息`、`单选题`、`简答题`、`评分要点`，忽略 `使用说明` 等）；按第 1 行表头映射列；校验题号/分值/正确答案/选项/rubric 引用、概念组与最少命中数、要点分值合计；题号生成 `mc-<n>`/`sa-<n>`，简答 rubric 完全来自工作簿；最终交给 `normalizeBank` 校验并重算 meta/章节。
 - JSON：`normalizeBank` 校验并重算 meta 的计数/总分/章节；任何字段错误抛出可读中文 400，不改变当前题库。
-- DOCX：mammoth 提取纯文本→按平台四段模板解析→同 `normalizeBank`；固定 50 单选 + 12 简答，评分要点读取 `seed/rubrics.json`。
 - `store.addBank` 写入新题库并切换 `active_bank_id`；旧 shares 的快照不受影响。
+- 模板下载：`GET /api/admin/bank/template`（管理员）从 `templates/test-bank-import-template.xlsx` 返回带说明与示例的 `.xlsx`。
 
 ## 4. 前端架构
 
@@ -138,7 +139,7 @@
 - 多管理员/角色：增加 `admins` 表、权限与审计日志；增加密码重置/改密界面。
 - 题库版本管理：保留更多元数据、题目版本对比、按章节/难度组卷与随机题序。
 - 高并发：换用外部数据库（PostgreSQL）、异步任务/导出；网关限流与审计。
-- 导入：通用 DOCX/Excel 解析器，或把 DOCX 模板结构抽象为可配置。
+- 导入：扩展更多工作簿布局（如选项列自定义、题型扩展）、增加 XLSX 导出；DOCX 解析器已移除。
 - 评分：简答可加人工复核队列/二次评分，或接入 LLM 语义评分并保留参考规则兜底。
 - 可观测性：结构化日志、错误追踪、健康检查与备份自动化。
 

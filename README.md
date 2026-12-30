@@ -34,8 +34,9 @@
 ## 功能特性
 
 ### 题库与导入
-- 导入标准 JSON 题库；可在管理台导出当前 JSON 作为模板。
-- 支持平台的四部分式 DOCX 模板导入（50 单选题 + 12 简答题；详见 [导入格式](docs/IMPORT_FORMAT.md)）。
+- 在管理台一键**下载 Excel 导入模板**（.xlsx，内置「使用说明」与可照抄的示例）；填写后直接上传即可。
+- 支持 **Excel（.xlsx）** 与**标准 JSON** 两种导入方式，可自由组合单选/简答（≤500 题）；可在管理台导出当前 JSON 作为模板。
+- **DOCX 导入已停用**：旧版 DOCX 模板/解析器不再提供；请改用 Excel 模板或 JSON（JSON 同样兼容旧数据）。详见 [导入格式](docs/IMPORT_FORMAT.md)。
 - 导入前做完整结构校验：题型、分值、选项、答案、简答评分要点、字符串长度、文件大小等；失败时给出中文错误，不污染当前题库。
 - 题库重新导入后，旧的答题链接仍使用各自的历史发布快照，不受新题库影响。
 
@@ -75,7 +76,7 @@
 
 - Node.js **22+**（推荐 24+；本项目在 Node.js **26.13** 下开发与验证；`node:sqlite` 在早期 Node 22 中可能需要实验开关）。
 - npm 10+；Windows / macOS / Linux 均可运行（已针对 Windows 做主要验证）。
-- 可选：Python 3.10+ 与 `python-docx`，仅在重新生成合成演示题库 / DOCX 夹具时需要，不是运行依赖。
+- 可选：Python 3.10+ 与 `openpyxl`，仅在重新生成合成演示题库 / Excel 夹具与模板时需要，不是应用运行依赖。
 
 ### 启动
 
@@ -135,10 +136,10 @@ npm start
 - 单选题干形如“示例单选题 01：以下四个选项中，哪一项被标记为本题的示例正确答案？”，简答题关键词为“示例要点甲/乙”等；答案、解析、评分要点全部是合成数据。
 - 生成脚本：[scripts/generate-demo-fixtures.py](scripts/generate-demo-fixtures.py)，它同时生成：
   - `seed/bank.json`（演示题库）
-  - `seed/rubrics.json`（简答题评分要点映射）
-  - `tests/fixtures/question-bank.docx`（用于验证 DOCX 导入的合成夹具）
+- `tests/fixtures/question-bank.xlsx`（用于验证 Excel 导入的 62 题合成夹具）
+- `templates/test-bank-import-template.xlsx`（面向用户的 Excel 导入模板：使用说明 + 示例题 + 评分要点）
 - 这些文件**不含**任何用户私有题库文本、题目答案、单位名称或原文页码；仅用于让仓库克隆后可立即体验和跑通测试。
-- 正式使用时，请登录管理台导入自己的 JSON/DOCX 题库，或通过 `POST /api/admin/bank/import`；导入会替换当前活动题库，并保留旧链接快照。
+- 正式使用时，请在管理台下载 Excel 模板并填入自己的题库（或导入 JSON），或通过 `POST /api/admin/bank/import` 上传 `.xlsx` / `.json`；导入会替换当前活动题库，并保留旧链接快照。
 
 重新生成（可选）：
 
@@ -286,18 +287,28 @@ python scripts/generate-demo-fixtures.py
 - 其他字段长度限制、文件大小上限 2 MB；详细规则见 [server/bank.js](server/bank.js) 与 [server/importer.js](server/importer.js)。
 - 所有计数/总分/章节由服务器根据题目重新计算，不能由客户端伪造。
 
-### 方式二：DOCX 模板（限定结构）
+### 方式二：Excel 导入模板（.xlsx，推荐给日常维护题库的同事）
 
-仓库保留了针对固定四部分式 DOCX 的解析器（`server/importer.js`）：
+管理台「题库管理」页提供 **下载 Excel 导入模板** 按钮（管理员接口 `GET /api/admin/bank/template`），下载文件名为 `测试题库_Excel导入模板.xlsx`，工作簿包含：
 
-1. `第一部分　单项选择题（共50题，每题2分…）`，按 `一、章节名（第1—13题）` 分组；
-2. `第二部分　简答题（共12题…）`；
-3. `第三部分　单项选择题答案与解析` → `二、逐题解析` → 表头 `题号 / 答案 / 原文页码 / 解析`，逐题四列；
-4. `第四部分　简答题参考答案`，每题形如 `简答题 1（10 分）题干`、`▪ 参考答案要点`、`原文依据：第X页`。
+- **使用说明**：字段解释、填写规则与操作步骤；导入时被忽略，可保留或删除。
+- **题库信息**：题库标题、副标题、题库编码、版本、出题单位、来源说明、首次发布日期、来源题库。
+- **单选题**：`题号`、`章节`、`题干`、`选项A`–`选项H`、`正确答案`、`分值`、`解析`、`原文依据`。至少填写选项 A、B 两个，最多 8 个；`正确答案` 填 A–H 中已填选项对应的字母；`题号` 为正整数且同表唯一。
+- **简答题**：`题号`、`题干`、`分值`、`参考答案`、`评分说明`、`原文依据`。`参考答案` 在单元格内可按 Alt+Enter 换行，每行一条。
+- **评分要点**：`简答题题号`、`要点名称`、`分值`、`匹配方式`（`any` 或 `concepts`）、`关键词/概念组`、`最少命中组数`：
+  - `any`：关键词用竖线 `|` 分隔，作答包含任一关键词即命中该组；
+  - `concepts`：概念组之间用分号 `;` 分隔，同组同义说法用 `|` 分隔；作答至少命中「最少命中组数」组才命中该组（不填则默认需命中全部概念组）；
+  - 每组的分值必须 >0，且该简答题全部要点分值之和必须 ≥ 题目分值；每道简答题至少配置一条要点。
 
-**重要限制**：该 DOCX 解析器固定要求 **50 道单选 + 12 道简答**，并读取 `seed/rubrics.json` 中 `sa-01`…`sa-12` 的评分要点映射；`seed/bank.json` 的 meta 也会作为导入后的基础 meta。它只适用于该模板结构的题库；其他题量/结构请使用 JSON 导入。仓库自带的 `tests/fixtures/question-bank.docx` 是程序生成的合成测试夹具（不是用户题库）。
+特点与限制：
 
-格式细节与示例见 [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md)。
+- 支持任意数量的单选 + 简答组合（总题数 ≤500，文件 ≤2 MB），不再限定 50+12。
+- 题型/题号/分值/答案/评分要点等错误会带工作表与行号的中文提示；校验失败不改变当前活动题库。
+- 旧版 `.docx` 导入已停用，`.xls` 也不再支持；请使用 `.xlsx`（旧 `.xls` 在 Excel 中另存为 `.xlsx`）或 JSON。
+- 仓库自带 [templates/test-bank-import-template.xlsx](templates/test-bank-import-template.xlsx) 为完整示例模板（5 道单选 + 3 道简答，覆盖 `any`/`concepts` 两类评分）；`tests/fixtures/question-bank.xlsx` 是 62 题合成测试夹具（仅占位，不是用户题库）。
+- 重新生成模板/夹具：`python scripts/generate-demo-fixtures.py`（需要 `openpyxl`，不是应用运行依赖）。
+
+更详细的列说明与 Excel 填写示例见 [docs/IMPORT_FORMAT.md](docs/IMPORT_FORMAT.md)。
 
 ---
 
@@ -312,7 +323,7 @@ Browser (React 19 + Vite)
 Express 5 app (server/app.js)
    ├─ security.js    scrypt / random tokens / rate limiter
    ├─ bank.js        normalizeBank + seed loader
-   ├─ importer.js    JSON + DOCX import
+├─ importer.js    JSON + Excel（.xlsx）import
    ├─ scoring.js     participant projection / rubric scoring
    └─ node:sqlite (server/db.js)
           ├─ settings  (admin_password_hash ...)
@@ -357,7 +368,8 @@ Express 5 app (server/app.js)
 | `GET` | `/api/admin/overview` | 概览与统计 |
 | `GET` | `/api/admin/bank` | 当前活动题库完整内容 |
 | `GET` | `/api/admin/bank/export` | 导出 JSON |
-| `POST` | `/api/admin/bank/import` | `{filename, contentBase64}` 导入 JSON/DOCX |
+| `GET` | `/api/admin/bank/template` | 下载带示例的 Excel 导入模板（.xlsx） |
+| `POST` | `/api/admin/bank/import` | `{filename, contentBase64}` 导入 `.xlsx` / `.json`（DOCX 已停用） |
 | `GET` / `POST` | `/api/admin/shares` | 链接列表 / 创建链接 |
 | `PATCH` / `DELETE` | `/api/admin/shares/:id` | `{active}` 停用/启用 / 删除 |
 | `GET` | `/api/admin/attempts?limit=1..500` | 成绩列表（含 `total` 总数） |
@@ -386,7 +398,7 @@ Express 5 app (server/app.js)
 ## 测试与质量
 
 ```bash
-npm test          # 18 项 Node 测试：评分引擎 9 + API/安全/导入 9（无需浏览器）
+npm test          # 19 项 Node 测试：评分引擎 9 + API/安全/导入/Excel 模板 10（无需浏览器）
 npm run test:ui   # 11 项 SSR 渲染冒烟 + 27 项 happy-dom 交互断言
 npm run build     # Vite 生产构建
 npm audit --omit=dev
@@ -395,7 +407,7 @@ npm audit --omit=dev
 测试特点：
 
 - 后端测试使用临时 SQLite 与随机端口，不接触 `data/` 真实数据；启动/清理自动完成。
-- 全部测试使用**合成演示题库与合成 DOCX 夹具**；不依赖、不包含任何用户原始题库。
+- 全部测试使用**合成演示题库、合成 Excel 夹具与 Excel 模板**；不依赖、不包含任何用户原始题库。
 - 测试覆盖：管理员认证/Origin/会话、快速与综合卷全流程、链接停用与过期生命周期、限时宽限与 `autoSubmitted`、导入校验与快照隔离、限流分桶、HTTPS Cookie、评分、答案净化、题目外发字段隔离、UI 键盘/ARIA/焦点/自动保存/倒计时/空时长校验等。
 - `scripts/live-smoke.mjs` 可在服务启动并运行 `npm run demo:links` 后做真实 HTTP 端到端冒烟（本地或 HTTPS 隧道）。`--cleanup` 会清理它创建的“自动验收-流程测试”答卷。
 
@@ -430,7 +442,7 @@ test-bank/
 │  ├─ db.js                    node:sqlite 持久层
 │  ├─ scoring.js               答案净化、评分、结果输出
 │  ├─ bank.js                  题库校验规范化、种子加载
-│  ├─ importer.js              JSON + DOCX 导入解析
+│  ├─ importer.js              JSON + Excel（.xlsx）导入解析
 │  ├─ security.js              scrypt、token、Cookie、限流
 │  ├─ bootstrap.js             首次启动种子/管理员密码
 │  └─ config.js                环境配置
@@ -445,16 +457,17 @@ test-bank/
 │  └─ styles.css               设计变量与全部响应式样式
 ├─ seed/
 │  ├─ bank.json                合成演示题库（62 道占位题，不来自任何真实题库）
-│  └─ rubrics.json             合成简答评分要点映射
+├─ templates/
+│  └─ test-bank-import-template.xlsx  带使用说明与示例的 Excel 导入模板
 ├─ public/favicon.svg
 ├─ scripts/
-│  ├─ generate-demo-fixtures.py  生成合成演示题库/规则/DOCX 夹具
+│  ├─ generate-demo-fixtures.py  生成合成演示题库/Excel 夹具/Excel 模板
 │  ├─ create-demo-links.mjs      创建两条演示链接（幂等）
 │  └─ live-smoke.mjs             对运行中服务做端到端 HTTP 冒烟
 ├─ tests/
 │  ├─ api.test.js、scoring.test.js、helpers.js
 │  ├─ render-smoke.mjs、dom-smoke.mjs
-│  └─ fixtures/question-bank.docx  合成 DOCX 测试夹具
+│  └─ fixtures/question-bank.xlsx  合成 62 题 Excel 测试夹具
 ├─ docs/
 │  ├─ ARCHITECTURE.md、API.md、IMPORT_FORMAT.md、QA_AND_AUDIT.md
 ├─ data/                       运行时数据（被 .gitignore 忽略；不提交）
@@ -470,7 +483,7 @@ test-bank/
 - **定位**：内部培训、学习自测、轻量知识测评；不是高风险正式考试平台。
 - **身份**：答题者只填姓名/昵称，无统一账号、无邮箱/手机验证；无法阻止换设备重复作答；`allowRetake=false` 只隐藏结果页再测入口，不强制一次。正式考核请结合人工复核/身份系统。
 - **简答题**：规则型关键词参考评分，不是语义模型或人工评分；可能被关键词堆砌影响，仅用于即时学习反馈。界面已全程披露。
-- **DOCX 导入**：固定 50 单选 + 12 简答模板，并绑定 `seed/rubrics.json` 的 `sa-01..sa-12`；其他题库用 JSON。
+- **Excel 导入**：仅支持 `.xlsx`（Excel 2007+）或 JSON；旧版 `.docx` / `.xls` 已停用；`.xlsx` 需遵循模板表头（可添加行、删除示例行、调整题号/题量）；不支持宏工作簿 `.xlsm`，请另存为 `.xlsx`。
 - **单机规模**：内存限流、同步 SQLite，适合小团队/单管理员；大规模并发或审计合规需求需升级存储、限流与身份系统。限流按进程内存计数，重启清零；多实例部署需外部共享限流。
 - **UI 验证**：自动化 UI 测试基于 happy-dom 与 Vite SSR，另外有真实浏览器渲染截图验收记录，但仓库不含截图；不同浏览器/移动端真机需自行复核。
 - **时间/时区**：时间戳以 UTC ISO 存储，浏览器按本地时区显示；管理员/答题者终端时区不同时显示会不同。
@@ -481,7 +494,7 @@ test-bank/
 ## 许可与致谢
 
 - 本仓库暂未附开源许可证文件；默认由作者保留权利。如需公开复用、商用或二次分发，请先在 GitHub 添加合适的 LICENSE，并自行核对第三方依赖许可。
-- 第三方依赖：Express（MIT）、React（MIT）、Vite（MIT）、mammoth（BSD-2-Clause）、`@fontsource-variable/noto-serif-sc` 与 `@fontsource-variable/manrope`（SIL OFL / 相应字体许可）、`node:sqlite`（Node.js 内置）、开发测试用 happy-dom（MIT）。
+- 第三方依赖：Express（MIT）、React（MIT）、Vite（MIT）、`read-excel-file`（MIT）、`@fontsource-variable/noto-serif-sc` 与 `@fontsource-variable/manrope`（SIL OFL / 相应字体许可）、`node:sqlite`（Node.js 内置）、开发测试用 happy-dom（MIT）。生成模板/夹具的脚本使用 `openpyxl`（MIT，仅开发期可选）。
 - 界面设计、后端与评分实现为原创；调研过 SurveyKing、Questra、quiz-portal 等开源项目的功能与思路，但未复制其代码。
 - 感谢所有独立审计、测试与反馈让这个项目更稳。
 

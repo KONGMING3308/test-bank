@@ -249,6 +249,17 @@ export function createApp({ store, config, disableRateLimit = false }) {
     res.type('application/json; charset=utf-8').send(JSON.stringify(active.bank, null, 2));
   });
 
+  app.get('/api/admin/bank/template', requireAdmin, (req, res) => {
+    const templateFile = path.join(root, 'templates', 'test-bank-import-template.xlsx');
+    if (!fs.existsSync(templateFile)) {
+      return res.status(404).json({ code: 'TEMPLATE_NOT_FOUND', message: 'Excel 导入模板不存在，请检查部署文件是否完整' });
+    }
+    const downloadName = encodeURIComponent('测试题库_Excel导入模板.xlsx');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${downloadName}; filename="test-bank-import-template.xlsx"`);
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    return res.sendFile(templateFile);
+  });
+
   app.post('/api/admin/bank/import', requireAdmin, wrap(async (req, res) => {
     const bank = await importUpload({
       filename: req.body?.filename,

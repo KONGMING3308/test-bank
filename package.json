@@ -27,9 +27,9 @@
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource-variable/noto-serif-sc": "^5.3.2",
     "express": "^5.3.0",
-    "mammoth": "^1.13.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.33"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.4.0",

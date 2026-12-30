@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { startTestServer, Client, loginAdmin, findForbiddenKeys, TEST_ADMIN_PASSWORD, docxBase64 } from './helpers.js';
+import { startTestServer, Client, loginAdmin, findForbiddenKeys, TEST_ADMIN_PASSWORD, xlsxBase64, templateBase64 } from './helpers.js';
 
 let ctx;
 before(async () => { ctx = await startTestServer(); });
@@ -364,7 +364,7 @@ test('输入校验与错误路径：非法字段返回 400/404，不泄露内部
   assert.equal(unknown.status, 200);
 });
 
-test('导入题库：DOCX 与 JSON、无效文件拒绝、活动题库切换且已发布链接保留快照', async () => {
+test('导入题库：Excel 与 JSON、无效文件拒绝、活动题库切换且已发布链接保留快照', async () => {
   const ctx2 = await startTestServer();
   try {
     const admin = await loginAdmin(ctx2.base);
@@ -375,8 +375,8 @@ test('导入题库：DOCX 与 JSON、无效文件拒绝、活动题库切换且�
     const oldShare = oldShareRes.data.share;
     assert.equal(oldShare.questionCount, 62);
 
-    // 重新导入平台 DOCX 模板：应还原 62 题 / 220 分
-    const imported = await admin.post('/api/admin/bank/import', { filename: 'question-bank.docx', contentBase64: docxBase64() });
+    // 重新导入平台 Excel 测试夹具：应还原 62 题 / 220 分
+    const imported = await admin.post('/api/admin/bank/import', { filename: 'question-bank.xlsx', contentBase64: xlsxBase64() });
     assert.equal(imported.status, 200);
     assert.equal(imported.data.bank.questionCount, 62);
     assert.equal(imported.data.bank.totalScore, 220);
@@ -395,8 +395,11 @@ test('导入题库：DOCX 与 JSON、无效文件拒绝、活动题库切换且�
     assert.equal(bad.data.code, 'BANK_INVALID');
     bad = await admin.post('/api/admin/bank/import', { filename: 'bad.json', contentBase64: Buffer.from('{not json').toString('base64') });
     assert.equal(bad.status, 400);
-    bad = await admin.post('/api/admin/bank/import', { filename: 'fake.docx', contentBase64: Buffer.from('not a zip').toString('base64') });
+    bad = await admin.post('/api/admin/bank/import', { filename: 'fake.xlsx', contentBase64: Buffer.from('not a zip').toString('base64') });
     assert.equal(bad.status, 400);
+    bad = await admin.post('/api/admin/bank/import', { filename: 'legacy.docx', contentBase64: xlsxBase64() });
+    assert.equal(bad.status, 400);
+    assert.match(bad.data.message, /DOCX 导入已停用/);
     bad = await admin.post('/api/admin/bank/import', { filename: 'big.json', contentBase64: 'A'.repeat(2 * 1024 * 1024 + 100) });
     assert.equal(bad.status, 400);
     assert.equal((await new Client(ctx2.base).post('/api/admin/bank/import', { filename: 'x.json', contentBase64: 'e30=' })).status, 401);
@@ -456,6 +459,67 @@ test('导入题库：DOCX 与 JSON、无效文件拒绝、活动题库切换且�
     assert.equal(quickShare.data.share.totalScore, 10);
   } finally {
     await ctx2.close();
+  }
+});
+
+test('Excel 模板：可下载带示例的 .xlsx；导入后得到 5 单选 + 3 简答 / 40 分，并支持 any 与 concepts 评分', async () => {
+  const ctx3 = await startTestServer();
+  try {
+    const admin = await loginAdmin(ctx3.base);
+
+    // 模板下载接口需要管理员会话，返回真正的 XLSX 文件
+    const templateRes = await fetch(`${ctx3.base}/api/admin/bank/template`, { headers: { Cookie: admin.cookie } });
+    assert.equal(templateRes.status, 200);
+    assert.match(templateRes.headers.get('content-type') || '', /spreadsheetml\.sheet/);
+    const templateBytes = Buffer.from(await templateRes.arrayBuffer());
+    assert.ok(templateBytes.length > 5000);
+    assert.equal(templateBytes[0], 0x50);
+    assert.equal(templateBytes[1], 0x4b);
+    assert.equal((await new Client(ctx3.base).get('/api/admin/bank/template')).status, 401);
+
+    // 用模板内的示例行直接导入（示例是合成数据，非真实题库）
+    const imported = await admin.post('/api/admin/bank/import', {
+      filename: 'test-bank-import-template.xlsx',
+      contentBase64: templateBase64(),
+    });
+    assert.equal(imported.status, 200, imported.text);
+    assert.equal(imported.data.bank.questionCount, 8);
+    assert.equal(imported.data.bank.singleCount, 5);
+    assert.equal(imported.data.bank.shortCount, 3);
+    assert.equal(imported.data.bank.totalScore, 40);
+    assert.equal(imported.data.bank.meta.title, '示例题库（Excel 导入演示）');
+
+    const bankRes = await admin.get('/api/admin/bank');
+    const loaded = bankRes.data.bank;
+    const sa2 = loaded.questions.find((q) => q.id === 'sa-02');
+    assert.ok(sa2.rubric.groups.some((g) => Array.isArray(g.concepts) && g.min === 3));
+    assert.ok(sa2.rubric.groups.some((g) => Array.isArray(g.any)));
+
+    // 新链接基于导入后的模板题库；全部按参考答案作答应得 40/40
+    const created = await createShare(admin, { title: 'Excel 模板示例', preset: 'full', durationMinutes: 15 });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.share.questionCount, 8);
+    assert.equal(created.data.share.totalScore, 40);
+    const anon = new Client(ctx3.base);
+    const start = await anon.post(`/api/share/${created.data.share.token}/attempts`, { name: '模板考生' });
+    assert.equal(start.status, 201);
+    const answers = correctAnswers(loaded, start.data.exam);
+    const submit = await anon.post('/api/attempts/current/submit', { answers }, { token: start.data.attemptToken });
+    assert.equal(submit.status, 200);
+    assert.equal(submit.data.result.totalScore, 40);
+    assert.equal(submit.data.result.objectiveScore, 10);
+    assert.equal(submit.data.result.shortScore, 30);
+    assert.equal(submit.data.result.shortMax, 30);
+
+    // concepts 组必须至少命中 min 组；只写一个概念时应少得该组的分
+    const start2 = await anon.post(`/api/share/${created.data.share.token}/attempts`, { name: '概念部分命中' });
+    const partial = { ...answers, 'sa-02': '只写出了示例概念甲和示例概念乙，还提到示例目标。' };
+    const sub2 = await anon.post('/api/attempts/current/submit', { answers: partial }, { token: start2.data.attemptToken });
+    assert.equal(sub2.status, 200);
+    // sa-02：第一组（6 分）需命中至少 3 个概念，只命中 2 个 → 0；第二组 4 分命中 → 4 分
+    assert.equal(sub2.data.result.shortScore, 30 - 10 + 4);
+  } finally {
+    await ctx3.close();
   }
 });
 

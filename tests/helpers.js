@@ -7,7 +7,8 @@ import { loadSeedBank } from '../server/bank.js';
 import { hashPassword } from '../server/security.js';
 import { ROOT } from '../server/config.js';
 
-export const TEST_ADMIN_PASSWORD = 'test-admin-password-9f3a';
+// 仅用于自动化测试的固定假口令，不是任何真实部署的管理员密码。
+export const TEST_ADMIN_PASSWORD = 'unit-test-only-dummy-passphrase';
 
 export async function startTestServer({ disableRateLimit = true, configOverrides = {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurum-quiz-test-'));
@@ -105,7 +106,12 @@ export function findForbiddenKeys(value, forbidden = ['answer', 'explanation', '
   return hits;
 }
 
-export function docxBase64() {
-  const p = path.join(ROOT, 'tests', 'fixtures', 'question-bank.docx');
+export function xlsxBase64() {
+  const p = path.join(ROOT, 'tests', 'fixtures', 'question-bank.xlsx');
+  return fs.readFileSync(p).toString('base64');
+}
+
+export function templateBase64() {
+  const p = path.join(ROOT, 'templates', 'test-bank-import-template.xlsx');
   return fs.readFileSync(p).toString('base64');
 }

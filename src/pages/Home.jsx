@@ -8,7 +8,7 @@ const workflow = [
     no: '01',
     tag: 'IMPORT',
     title: '导入题库',
-    desc: '上传标准 JSON，或直接使用现有 Word 题库。题干、选项、答案、解析与评分规则一次就位。',
+      desc: '上传 Excel 模板或标准 JSON，按表头填写题干、选项、答案、解析与评分规则。',
   },
   {
     no: '02',
@@ -174,7 +174,7 @@ export default function Home() {
           <div className="principles-list">
             <div className="principle">
               <span className="principle-icon"><BookOpen size={20} /></span>
-              <div><h3>灵活导入</h3><p>现有 Word 题库和标准 JSON 都可以导入，题库更新不会影响已经发出的链接。</p></div>
+            <div><h3>灵活导入</h3><p>按模板整理成 Excel（.xlsx）或标准 JSON 都可以导入；题库更新不会影响已经发出的链接。</p></div>
             </div>
             <div className="principle">
               <span className="principle-icon"><LinkIcon size={20} /></span>
