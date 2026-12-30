@@ -257,7 +257,8 @@ export function createApp({ store, config, disableRateLimit = false }) {
     const downloadName = encodeURIComponent('测试题库_Excel导入模板.xlsx');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${downloadName}; filename="test-bank-import-template.xlsx"`);
     res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    return res.sendFile(templateFile);
+    // dotfiles:'allow' 让仓库放在带点号的目录（如 .cache/...、隐藏目录）下时也能正常下载模板。
+    return res.sendFile(templateFile, { dotfiles: 'allow' });
   });
 
   app.post('/api/admin/bank/import', requireAdmin, wrap(async (req, res) => {
