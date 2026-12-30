@@ -1,0 +1,39 @@
+{
+  "name": "test-bank",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "测试题库（TEST BANK）— 自托管、黑金风的在线答题与即时评分系统，支持自有题库导入与分享链接。",
+  "homepage": "https://github.com/KONGMING3308/test-bank#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KONGMING3308/test-bank.git"
+  },
+  "bugs": {
+    "url": "https://github.com/KONGMING3308/test-bank/issues"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node --test --test-isolation=none tests/*.test.js",
+    "test:ui": "node tests/render-smoke.mjs && node tests/dom-smoke.mjs",
+    "demo:links": "node scripts/create-demo-links.mjs",
+    "smoke:live": "node scripts/live-smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "express": "^5.3.0",
+    "mammoth": "^1.13.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.5"
+  }
+}

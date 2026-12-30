@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# runtime data: SQLite database, admin credential file, generated share links
+data/
+
+# screenshots, smoke-test logs and other local artifacts
+artifacts/
+
+# local configuration / secrets
+.env
+.env.*
+!.env.example
+
+# logs and OS files
+*.log
+.DS_Store
+Thumbs.db
